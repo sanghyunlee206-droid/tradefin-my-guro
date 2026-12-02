@@ -1,0 +1,438 @@
+<title>한빛식당 밥 예보</title>
+<meta charset="utf-8">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 주방 '패스' 보드: 스테인리스 바탕 위에 오늘 주문서(그날의 점심)를 맨 앞에 걸고, 아래로 주간 예보 · 성적표 · 감 검증. 큰 숫자는 간판체. */
+:root{
+  --bg:#ECF0EF; --surface:#FFFFFF; --sunken:#F4F7F6; --ink:#14201E; --muted:#56655F; --line:#D3DCD9; --grid:#E6ECEA;
+  --accent:#0B7A6C; --accent-soft:#DDF0EC; --on-accent:#FFFFFF;
+  --hot:#C8531C; --hot-soft:#FBE8DD; --cold:#2C74B3; --cold-soft:#E1EDF8;
+  --warn:#C8531C; --line-formula:#8E9C98; --bar-off:#C9D3D0; --v-ok:#0B7A6C; --v-half:#7B8783; --v-no:#C8531C;
+  --board:#16211F; --bulb-off:#2B3836; --bulb-on:#FFC93C;
+  --display:'Do Hyeon','IBM Plex Sans KR',system-ui,sans-serif;
+  --body:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0E1514; --surface:#16201E; --sunken:#1C2826; --ink:#E4ECEA; --muted:#9CAEA9; --line:#2A3835; --grid:#24312F;
+  --accent:#35BFA9; --accent-soft:#163B35; --on-accent:#08201C;
+  --hot:#FF8B52; --hot-soft:#3A2418; --cold:#6DB2EC; --cold-soft:#17293A;
+  --warn:#FF8B52; --line-formula:#7F8F8B; --bar-off:#33433F; --v-ok:#35BFA9; --v-half:#8A9894; --v-no:#FF8B52;
+  --board:#0A100F; --bulb-off:#22302D; --bulb-on:#FFC93C; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0E1514; --surface:#16201E; --sunken:#1C2826; --ink:#E4ECEA; --muted:#9CAEA9; --line:#2A3835; --grid:#24312F;
+  --accent:#35BFA9; --accent-soft:#163B35; --on-accent:#08201C;
+  --hot:#FF8B52; --hot-soft:#3A2418; --cold:#6DB2EC; --cold-soft:#17293A;
+  --warn:#FF8B52; --line-formula:#7F8F8B; --bar-off:#33433F; --v-ok:#35BFA9; --v-half:#8A9894; --v-no:#FF8B52;
+  --board:#0A100F; --bulb-off:#22302D; --bulb-on:#FFC93C; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.65;word-break:keep-all;overflow-wrap:break-word}
+.wrap{max-width:1120px;margin:0 auto;padding-block:28px 72px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{text-wrap:balance}
+b,.num-t{font-variant-numeric:tabular-nums}
+
+/* 머리 */
+header{display:grid;gap:14px;padding-bottom:22px;margin-bottom:28px;border-bottom:2px solid var(--ink)}
+header .eyebrow{margin:0;font-size:14px;font-weight:500;color:var(--muted);letter-spacing:.06em}
+header h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(40px,7vw,68px);line-height:1;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);font-size:15px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.toc a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
+.toc a:hover{border-color:var(--accent);color:var(--accent)}
+.toc a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* 구역 */
+section{scroll-margin-top:16px}
+section+section{margin-top:64px}
+section h2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:clamp(28px,4vw,38px);line-height:1.15}
+section .lead{margin:0 0 20px;color:var(--muted);font-size:15px;max-width:68ch}
+.unit{font-size:14px;color:var(--muted);margin:0 0 20px;max-width:68ch}
+.note{margin:6px 0 0;font-size:14px;color:var(--muted)}
+
+/* 그날의 점심 — 맨 앞 주문서 */
+#lunchbox{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,30px);
+  box-shadow:0 1px 0 var(--line),0 18px 40px -30px rgba(10,30,26,.35)}
+.lb-days{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.lb-days button{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);
+  background:var(--sunken);color:var(--ink);cursor:pointer}
+.lb-days button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:700}
+.lb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;align-items:start}
+.lb-panel{min-width:0}
+.lb-head{font-family:var(--display);font-size:clamp(24px,3vw,30px);line-height:1.2;margin:0 0 4px}
+.lb-sub{font-size:14px;color:var(--muted);margin:0 0 10px}
+.menu-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.menu-list li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.menu-list .k{font-size:14px;color:var(--muted)}
+.menu-list .n{font-size:17px;font-weight:500;min-width:0}
+.menu-list li.main .n{font-weight:700;font-size:19px}
+.menu-list .t{font-size:14px;font-weight:700;padding:2px 10px;border-radius:8px;letter-spacing:.06em;justify-self:end}
+.menu-list .t.hot{color:var(--hot);background:var(--hot-soft)}
+.menu-list .t.cold{color:var(--cold);background:var(--cold-soft)}
+.menu-list .w{grid-column:2/4;font-size:14px;color:var(--muted)}
+.lb-staff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+.lb-note{font-size:14px;color:var(--muted);margin:12px 0 0}
+.menu-list .nu{grid-column:2/4;font-size:14px;color:var(--ink);opacity:.85;font-variant-numeric:tabular-nums}
+.al{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.alg{font-size:14px;padding:0 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted);background:var(--sunken)}
+.nutri{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.nt{background:var(--sunken);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.nt.wide{grid-column:1/-1}
+.nt .nl{font-size:14px;color:var(--muted)}
+.nt .nb{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.nt .ns{font-size:14px;color:var(--muted)}
+.nt.flag .nb{color:var(--hot)}
+.ratio{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.rp{font-size:14px;font-weight:500;padding:1px 9px;border-radius:7px;background:var(--accent-soft);color:var(--accent)}
+.rp.flag{background:var(--hot-soft);color:var(--hot)}
+.lb-panel.board{background:var(--board);border-radius:18px;padding:20px;color:#EAF2F0}
+.lb-count{font-family:var(--display);font-size:clamp(56px,9vw,88px);line-height:1;font-variant-numeric:tabular-nums}
+.lb-count small{font-family:var(--body);font-size:17px;font-weight:500;color:#B9C8C4;margin-left:8px}
+.lb-meta{font-size:15px;color:#B9C8C4;margin:8px 0 14px}
+.bulbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(10px,1fr));gap:4px}
+.bulb{aspect-ratio:1;max-width:100%;border-radius:50%;background:var(--bulb-off);transition:background .25s ease,box-shadow .25s ease}
+.bulb.on{background:var(--bulb-on);box-shadow:0 0 7px 1px rgba(255,201,60,.7)}
+.lb-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:#B9C8C4;margin-top:14px}
+.lb-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.lb-legend i.on{background:var(--bulb-on)} .lb-legend i.off{background:#4A5A57}
+.steps{margin-top:24px;padding-top:22px;border-top:2px dashed var(--line)}
+.steps h3{margin:0 0 4px;font-family:var(--display);font-weight:400;font-size:26px}
+.steps .rule{margin:0 0 14px;font-size:14px;color:var(--muted);max-width:76ch}
+.steps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:2px 12px;padding:12px 14px;background:var(--sunken);border-radius:12px;min-width:0}
+.steps li::before{content:counter(s);grid-row:1/3;width:2em;height:2em;border-radius:50%;background:var(--ink);color:var(--surface);
+  display:grid;place-items:center;font-family:var(--display);font-size:17px}
+.steps .head{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:15px}
+.steps .zone{font-size:14px;font-weight:700;padding:0 8px;border-radius:6px;background:var(--line);color:var(--ink)}
+.steps .zone.z-cold{background:var(--cold-soft);color:var(--cold)}
+.steps .zone.z-hot{background:var(--hot-soft);color:var(--hot)}
+.steps .who{font-weight:700}
+.steps .what{font-weight:500;flex-basis:100%}
+.steps .why{font-size:14px;color:var(--muted)}
+
+/* 다음 주 예보 */
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.day{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.day.high{border:2px solid var(--accent)}
+.day.low{border:2px solid var(--muted)}
+.day .when{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.day .when b{font-family:var(--display);font-weight:400;font-size:24px}
+.day .when span{font-size:14px;color:var(--muted)}
+.day .tag{align-self:flex-start;font-size:14px;font-weight:700;padding:1px 10px;border-radius:999px;color:var(--on-accent);background:var(--accent)}
+.day.low .tag{background:var(--muted);color:var(--surface)}
+.day .people{font-family:var(--display);font-size:46px;line-height:1;font-variant-numeric:tabular-nums}
+.day .people small{font-family:var(--body);font-size:16px;margin-left:2px;color:var(--muted)}
+.day .prep{font-size:16px;font-weight:700;color:var(--accent)}
+.day .formula{font-size:14px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.chip{font-size:14px;padding:1px 10px;border-radius:999px;border:1px solid var(--line);background:var(--sunken);color:var(--ink)}
+.chip.warn{border-color:var(--warn);color:var(--warn);background:transparent}
+.day .comment{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+
+/* 예보 성적표 */
+.judges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.judge{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.judge.pick{border:2px solid var(--accent)}
+.judge .name{font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.judge .big{font-family:var(--display);font-size:44px;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+.judge .big small{font-family:var(--body);font-size:15px;color:var(--muted);margin-left:6px}
+.motto{margin:8px 0 2px;font-size:17px;font-weight:700}
+.fixed{margin:0 0 20px;font-size:14px;color:var(--muted)}
+.chartbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.chartbox h3,.vs h3{margin:0 0 8px;font-size:17px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.legend i.l-actual{border-color:var(--ink)} .legend i.l-ai{border-color:var(--accent)}
+.legend i.l-formula{border-color:var(--line-formula);border-top-style:dashed}
+.line-chart{position:relative;height:300px}
+.events{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.events li{font-size:15px;background:var(--sunken);border-radius:10px;padding:8px 12px}
+.events b{color:var(--warn)}
+.vs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.vs{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-width:0}
+.vs .sub{margin:0 0 6px;font-size:14px;color:var(--muted)}
+.vs .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.vs .row:first-of-type{border-top:0}
+.vs .who{font-size:14px;color:var(--muted)}
+.vs .val{text-align:right;font-variant-numeric:tabular-nums}
+.vs .val b{font-family:var(--display);font-weight:400;font-size:28px}
+.vs .val span{display:block;font-size:14px;color:var(--muted)}
+.vs .row.ai .who{color:var(--accent);font-weight:700}
+
+/* 감 검증 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card.extra{border-style:dashed}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.num{font-size:14px;color:var(--muted);font-weight:500}
+.badge{flex:none;display:inline-block;padding:2px 12px;border-radius:999px;font-size:14px;font-weight:700;color:var(--on-accent)}
+.badge.ok{background:var(--v-ok)} .badge.half{background:var(--v-half);color:var(--surface)} .badge.no{background:var(--v-no);color:var(--surface)}
+.badge.extra{background:transparent;color:var(--ink);border:1px solid var(--muted)}
+.quote{margin:6px 0 14px;font-size:17px;font-weight:500}
+.pair{display:flex;gap:12px;margin-bottom:10px}
+.pair div{flex:1;background:var(--sunken);border-radius:10px;padding:10px 12px;min-width:0}
+.pair b{display:block;font-family:var(--display);font-weight:400;font-size:32px;line-height:1.15}
+.pair span{font-size:14px;color:var(--muted)}
+.chart{position:relative;height:110px;margin:6px 0 10px}
+.chart.menu{height:340px}
+.reading{margin:0;font-size:15px}
+
+@media (prefers-reduced-motion:reduce){ .bulb{transition:none} }
+@media (max-width:1000px){ .week{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))} }
+@media (max-width:820px){ .lb{grid-template-columns:1fr} .vs-grid{grid-template-columns:1fr} }
+@media (max-width:520px){
+  .week,.grid,.judges{grid-template-columns:1fr} .lb-staff{grid-template-columns:1fr}
+  .steps ol{grid-template-columns:1fr} .line-chart{height:260px} .pair b{font-size:26px}
+}
+</style>
+<div class="wrap">
+<header>
+<p class="eyebrow">(가상) 한빛정밀(주) 본사 구내식당 · 총무팀 최 대리(가상)</p>
+<h1>한빛식당 밥 예보</h1>
+<p>점심 기록 2025-10-01 – 2026-10-15을 정리해 그날 식단과 다음 주 식수를 예보했어요. 회사 · 인물 · 기록은 모두 실습용 가상 자료예요.</p>
+<ul class="toc"><li><a href="#lunchbox">그날의 점심</a></li><li><a href="#next">다음 주 예보</a></li>
+<li><a href="#score">예보 성적표</a></li></ul>
+</header>
+<section id="lunchbox">
+<h2>그날의 점심</h2>
+<p class="lead">날짜를 눌러 보세요. 그날 식단과 담당, 조리 순서가 나오고, 출근 예정 인원만큼 깔린 전구 중 오실 것 같은 인원만큼 불이 켜져요.</p>
+<div class="lb-days" role="group" aria-label="날짜 고르기"><button type="button" data-i="0" aria-pressed="true">10/19(월) 제육볶음</button><button type="button" data-i="1" aria-pressed="false">10/20(화) 샐러드</button><button type="button" data-i="2" aria-pressed="false">10/21(수) 카레</button><button type="button" data-i="3" aria-pressed="false">10/22(목) 생선구이</button><button type="button" data-i="4" aria-pressed="false">10/23(금) 돈가스</button></div>
+<div class="lb">
+<div class="lb-panel">
+<p class="lb-head" id="lb-head"></p>
+<p class="lb-sub" id="lb-sub"></p>
+<div class="nutri" id="lb-nutri" aria-label="이날 한 끼 영양"></div>
+<ul class="menu-list" id="lb-menu"></ul>
+<ul class="lb-staff"><li>김민서(가상) · 메인 · 생물 손질</li><li>박준호(가상) · 밥 · 국</li><li>이서연(가상) · 가열 반찬</li><li>한도윤(가상) · 비가열 반찬 · 김치</li></ul>
+<p class="lb-note">메인메뉴는 식당 계획표 그대로예요. 밥 · 국 · 반찬 4가지(5찬)는 메인에 맞춰 짜 본 예시이고, 조리원 이름은 모두 가상이에요.
+영양 수치는 일반 단체급식 레시피 1인분 기준 추정치라 실제 레시피 · 분량으로 다시 계산해야 해요. 합계와 비율은 그 추정치로 계산했고,
+비교 기준은 2020 한국인 영양소 섭취기준(성인)이에요(확인 필요).</p>
+</div>
+<div class="lb-panel board">
+<div class="lb-count" aria-live="polite"><span id="lb-count">0</span><small>명 오실 것 같아요</small></div>
+<p class="lb-meta" id="lb-meta"></p>
+<div class="bulbs" id="lb-bulbs" aria-hidden="true"></div>
+<div class="lb-legend"><span><i class="on"></i>켜진 전구 = 예보 식수 1명</span>
+<span><i class="off"></i>꺼진 전구 = 출근하지만 밖에서 드실 분 1명</span></div>
+</div>
+</div>
+<div class="steps">
+<h3>조리 순서 — 동선이 섞이지 않게</h3>
+<p class="rule">한 방향으로만 움직여요: 전처리 → 비가열 → 가열 → 배식. 깨끗한 것(채소)에서 위험한 것(생고기 · 생선) 순서로 손질하고,
+비가열 담당은 생물을 만지지 않아요. 생물 담당은 손질이 끝나면 손 씻고 앞치마를 바꾼 뒤 가열 구역으로 가요.</p>
+<ol id="lb-steps"></ol>
+</div>
+</section>
+<section id="next">
+<h2>다음 주 예보</h2>
+<p class="lead">2026-10-19 – 2026-10-23. 시험에서 이긴 우리 예보관(선형 회귀)에게 물었습니다.
+준비 인분 = 예보 + 10인분. 준비량은 영양사님이 정합니다.</p>
+<div class="week">
+<article class="day">
+<div class="when"><b>10/19</b><span>월요일</span></div>
+
+<div class="people">332<small>명</small></div>
+<div class="prep">준비 342인분</div>
+<div class="formula">영양사님 공식이면 341인분</div>
+<div class="chips"><span class="chip">맑음 · 18도</span><span class="chip">제육볶음</span></div>
+<p class="comment">영양사님, 월요일 · 맑음 · 제육볶음으로 특별한 조건이 없는 날이에요. 예보는 공식(341인분)보다 9명 적어요.</p>
+</article>
+<article class="day">
+<div class="when"><b>10/20</b><span>화요일</span></div>
+
+<div class="people">296<small>명</small></div>
+<div class="prep">준비 306인분</div>
+<div class="formula">영양사님 공식이면 277인분</div>
+<div class="chips"><span class="chip">흐림 · 17도</span><span class="chip">샐러드</span><span class="chip">외부 손님 방문</span></div>
+<p class="comment">영양사님, 외부 손님 방문이 있는 날이에요. 샐러드는 100명당 식수가 가장 낮은 메뉴였어요(55.0명). 예보는 공식(277인분)보다 19명 많아요.</p>
+</article>
+<article class="day high">
+<div class="when"><b>10/21</b><span>수요일</span></div>
+<span class="tag">이번 주 가장 많은 날</span>
+<div class="people">370<small>명</small></div>
+<div class="prep">준비 380인분</div>
+<div class="formula">영양사님 공식이면 357인분</div>
+<div class="chips"><span class="chip">비 · 15도</span><span class="chip">카레</span></div>
+<p class="comment">영양사님, 비 예보가 있어요(비 오는 날은 맑은 날보다 100명당 8.1명 더 오셨어요). 예보는 공식(357인분)보다 13명 많아요.</p>
+</article>
+<article class="day">
+<div class="when"><b>10/22</b><span>목요일</span></div>
+
+<div class="people">322<small>명</small></div>
+<div class="prep">준비 332인분</div>
+<div class="formula">영양사님 공식이면 329인분</div>
+<div class="chips"><span class="chip">맑음 · 19도</span><span class="chip">생선구이</span><span class="chip">전사 교육</span></div>
+<p class="comment">영양사님, 전사 교육으로 출근예정이 515명, 평소(467명)보다 많아요. 예보는 공식(329인분)보다 7명 적어요.</p>
+</article>
+<article class="day low">
+<div class="when"><b>10/23</b><span>금요일</span></div>
+<span class="tag">이번 주 가장 적은 날</span>
+<div class="people">251<small>명</small></div>
+<div class="prep">준비 261인분</div>
+<div class="formula">영양사님 공식이면 303인분</div>
+<div class="chips"><span class="chip">맑음 · 20도</span><span class="chip">돈가스</span><span class="chip warn">월급날</span></div>
+<p class="comment">영양사님, 월급날이에요(지난 기록에서 월급날은 보통 날보다 출근 100명당 11.4명 적었어요). 금요일이에요(월–목보다 100명당 9.6명 적었어요). 예보는 공식(303인분)보다 52명 적어요.</p>
+</article>
+</div>
+</section>
+<section id="score">
+<h2>예보 성적표</h2>
+<p class="lead">2025-10-01 – 2026-09-11 기록(226일)으로 배운 AI 예보관 두 명을,
+배울 때 보여 주지 않은 최근 20일(2026-09-14 – 2026-10-15)로 시험했습니다.</p>
+<div class="judges">
+<div class="judge pick"><div class="name">선형 회귀<span class="badge ok">우리 예보관</span></div><div class="big">7.4<small>인분 차이 / 하루 평균</small></div></div>
+<div class="judge"><div class="name">LightGBM</div><div class="big">9.1<small>인분 차이 / 하루 평균</small></div></div>
+</div>
+<p class="motto">복잡한 쪽이 늘 이기지는 않는다 — 시험으로 고른다.</p>
+<p class="fixed">예보관의 설정은 모두 같은 결과를 보려고 고정했습니다.</p>
+<div class="chartbox">
+<h3>시험 20일 — 실제와 예보</h3>
+<div class="legend"><span><i class="l-actual"></i>실제</span>
+<span><i class="l-ai"></i>우리 예보관(선형 회귀)</span>
+<span><i class="l-formula"></i>영양사님 공식</span></div>
+<div class="line-chart"><canvas id="chart-score" aria-label="시험 기간 실제 식수와 예보"></canvas></div>
+<ul class="events">
+<li><b>9/23(수)</b> 추석 연휴 전날 · 돈가스 · 월급날 — 실제 226명 · 우리 예보관 224명 · 영양사님 공식 359인분</li>
+<li><b>9/30(수)</b> 비 오는 수요일 · 카레 — 실제 369명 · 우리 예보관 373명 · 영양사님 공식 326인분</li>
+</ul>
+</div>
+<div class="vs-grid">
+<div class="vs"><h3>하루 평균 몇 인분 차이</h3><p class="sub">예보와 실제의 차이 크기 평균</p><div class="row ai"><span class="who">AI(예보 + 10)</span><span class="val"><b>7.4</b>인분</span></div><div class="row"><span class="who">영양사님 공식</span><span class="val"><b>26.2</b>인분</span></div></div>
+<div class="vs"><h3>남은 밥</h3><p class="sub">시험 20일 합계 · 1인분 4,500원(가정)</p><div class="row ai"><span class="who">AI(예보 + 10)</span><span class="val"><b>306</b>인분<span>1,377,000원</span></span></div><div class="row"><span class="who">영양사님 공식</span><span class="val"><b>383</b>인분<span>1,723,500원</span></span></div></div>
+<div class="vs"><h3>모자란 밥</h3><p class="sub">모자란 인분 = 컵라면을 드신 분</p><div class="row ai"><span class="who">AI(예보 + 10)</span><span class="val"><b>0</b>인분<span>모자란 날 0일</span></span></div><div class="row"><span class="who">영양사님 공식</span><span class="val"><b>142</b>인분<span>모자란 날 6일</span></span></div></div>
+</div>
+</section>
+
+</div>
+<script type="application/json" id="page-data">{"beliefs": [{"belief": "비 오는 날엔 다들 구내식당으로 와요. 우산 쓰고 나가기 귀찮거든요.", "groups": [{"label": "비 오는 날", "n": 50, "value": 73.4}, {"label": "맑은 날", "n": 94, "value": 65.3}], "id": "b1", "kind": "two", "note": "흐림 · 눈 · 모름인 날은 넣지 않았습니다.", "reading": "비 오는 날이 맑은 날보다 100명당 8.1명 많습니다.", "verdict": "맞음"}, {"belief": "금요일 점심은 썰렁해요. 다들 밖에서 맛있는 거 먹고 싶어 하죠.", "groups": [{"label": "금요일", "n": 38, "value": 60.0}, {"label": "월–목", "n": 167, "value": 69.6}], "id": "b2", "kind": "two", "note": "", "reading": "월–목이 금요일보다 100명당 9.6명 많습니다.", "verdict": "맞음"}, {"belief": "돈가스 데이가 최고 인기예요. 돈가스 나오는 날은 무조건 넉넉히!", "groups": [{"label": "카레", "n": 21, "value": 72.3}, {"label": "돈가스", "n": 19, "value": 72.1}, {"label": "치킨마요", "n": 23, "value": 71.1}, {"label": "제육볶음", "n": 18, "value": 69.6}, {"label": "김치찌개", "n": 24, "value": 68.7}, {"label": "비빔밥", "n": 21, "value": 67.7}, {"label": "짜장", "n": 26, "value": 67.4}, {"label": "국수", "n": 24, "value": 66.1}, {"label": "생선구이", "n": 15, "value": 63.3}, {"label": "샐러드", "n": 14, "value": 55.0}], "highlight": "돈가스", "id": "b3", "kind": "menu", "note": "메뉴마다 날 수가 다릅니다. 날 수가 적은 메뉴는 흔들리기 쉽습니다.", "reading": "1등은 카레입니다. 돈가스는 10개 메뉴 중 2등으로, 1등보다 100명당 0.2명 적습니다.", "verdict": "반만"}, {"belief": "여름에 더우면 덜 와요. 다들 시원한 냉면집으로 가는 것 같아요.", "groups": [{"label": "31도 이상", "n": 20, "value": 72.8}, {"label": "25–31도", "n": 44, "value": 70.1}], "hot_days": 20, "id": "b4", "kind": "two", "note": "31도 이상인 날은 20일입니다. 최고기온이 빈칸인 날은 넣지 않았습니다.", "reading": "31도 이상이 25–31도보다 100명당 2.7명 많습니다.", "verdict": "틀림"}, {"belief": "월요일엔 입맛이 없어서 적게 와요. 주말 지나고 다들 기운이 없잖아요.", "groups": [{"label": "월요일", "n": 41, "value": 71.7}, {"label": "화–목", "n": 126, "value": 68.9}], "id": "b5", "kind": "two", "note": "", "reading": "월요일이 화–목보다 100명당 2.8명 많습니다.", "verdict": "틀림"}, {"belief": "월급날에는 식수가 달라진다 — 메모에는 없던 규칙입니다.", "groups": [{"label": "월급날", "n": 12, "value": 56.4}, {"label": "보통 날", "n": 205, "value": 67.8}], "id": "pay", "kind": "two", "note": "월급날은 행사가 있는 날까지 모두 넣었고, 보통 날은 행사 없고 월급날 아닌 날입니다.", "reading": "월급날이 보통 날보다 100명당 11.4명 적습니다. 기준(2명)을 넘는 차이입니다.", "verdict": "메모에 없던 규칙"}], "lunchbox": [{"att": 468, "date": "2026-10-19", "dishes": [{"allergens": ["돼지고기", "대두", "밀"], "carb": 14, "fat": 21, "kcal": 330, "kind": "메인", "name": "제육볶음", "prot": 20, "sodium": 720, "temp": "HOT", "who": "김민서(가상)"}, {"allergens": [], "carb": 68, "fat": 1, "kcal": 310, "kind": "밥", "name": "흑미밥", "prot": 6, "sodium": 2, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["대두"], "carb": 6, "fat": 2, "kcal": 60, "kind": "국", "name": "애호박 된장국", "prot": 4, "sodium": 750, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["대두", "밀"], "carb": 5, "fat": 1, "kcal": 35, "kind": "반찬", "name": "쌈채소 · 쌈장", "prot": 2, "sodium": 300, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": ["난류"], "carb": 1, "fat": 5, "kcal": 80, "kind": "반찬", "name": "계란찜", "prot": 7, "sodium": 250, "temp": "HOT", "who": "이서연(가상)"}, {"allergens": ["대두"], "carb": 3, "fat": 1.5, "kcal": 30, "kind": "반찬", "name": "콩나물무침", "prot": 3, "sodium": 220, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": ["새우"], "carb": 2, "fat": 0.2, "kcal": 12, "kind": "반찬", "name": "배추김치", "prot": 1, "sodium": 280, "temp": "COLD", "who": "한도윤(가상)"}], "event": "", "forecast": 332, "headline": "10/19(월) 오늘의 메인은 제육볶음이에요!", "label": "10/19", "menu": "제육볶음", "nutri": {"allergens": ["돼지고기", "대두", "밀", "난류", "새우"], "carb": 99, "fat": 32, "kcal": 857, "prot": 43, "ratio": [{"name": "탄수화물", "pct": 46, "range": "55–65%", "state": "낮음"}, {"name": "단백질", "pct": 20, "range": "7–20%", "state": "범위 안"}, {"name": "지방", "pct": 33, "range": "15–30%", "state": "높음"}], "sodium": 2522, "sodium_pct": 110}, "payday": 0, "pct": 71, "prep": 342, "steps": [{"role": "cold", "what": "채소 씻기 · 소독 — 상추 · 깻잎 · 콩나물 · 애호박 · 대파 · 양파", "who": "한도윤(가상)", "why": "생물보다 먼저. 깨끗한 것부터 손질해요.", "zone": "전처리"}, {"role": "main", "what": "생물 손질 — 돼지고기 앞다리살(육류) → 계란(난류)", "who": "김민서(가상)", "why": "채소용과 다른 싱크 · 작업대에서. 칼 · 도마는 재료별로 따로, 끝나면 손 씻고 앞치마 바꾸기.", "zone": "전처리"}, {"role": "cold", "what": "쌈채소 · 쌈장 · 콩나물무침 · 배추김치", "who": "한도윤(가상)", "why": "가열 음식보다 먼저 끝내고 바로 덮어서 냉장. 이 담당은 생물을 만지지 않아요.", "zone": "비가열"}, {"role": "rice_soup", "what": "흑미밥 안치기", "who": "박준호(가상)", "why": "오래 걸리는 것부터 불에 올려요.", "zone": "가열"}, {"role": "hot", "what": "계란찜", "who": "이서연(가상)", "why": "보온고에 옮겨 따뜻하게 유지.", "zone": "가열"}, {"role": "rice_soup", "what": "애호박 된장국", "who": "박준호(가상)", "why": "배식 시작에 맞춰 끓여 둬요.", "zone": "가열"}, {"role": "main", "what": "제육볶음", "who": "김민서(가상)", "why": "배식에 가장 가까운 시간에. 중심온도는 식당 HACCP 기준대로 재고 적어 두기.", "zone": "가열"}, {"role": "", "what": "HOT은 보온고에서, COLD는 배식 직전에 냉장고에서", "who": "모두", "why": "배식대에서 HOT과 COLD 칸을 떨어뜨려 놓아요.", "zone": "배식"}], "weather": "맑음", "weekday": "월"}, {"att": 472, "date": "2026-10-20", "dishes": [{"allergens": ["우유", "토마토"], "carb": 10, "fat": 15, "kcal": 210, "kind": "메인", "name": "리코타 샐러드", "prot": 9, "sodium": 250, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": [], "carb": 64, "fat": 2, "kcal": 305, "kind": "밥", "name": "귀리밥", "prot": 8, "sodium": 2, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["대두"], "carb": 5, "fat": 3, "kcal": 70, "kind": "국", "name": "두부 미소국", "prot": 6, "sodium": 700, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["닭고기", "대두"], "carb": 2, "fat": 3, "kcal": 140, "kind": "반찬", "name": "닭가슴살 구이", "prot": 25, "sodium": 300, "temp": "HOT", "who": "김민서(가상)"}, {"allergens": [], "carb": 16, "fat": 0.2, "kcal": 70, "kind": "반찬", "name": "단호박찜", "prot": 1.5, "sodium": 5, "temp": "HOT", "who": "이서연(가상)"}, {"allergens": ["대두", "밀"], "carb": 15, "fat": 0.5, "kcal": 70, "kind": "반찬", "name": "연근조림", "prot": 1.5, "sodium": 330, "temp": "HOT", "who": "이서연(가상)"}, {"allergens": ["새우"], "carb": 3, "fat": 0.1, "kcal": 14, "kind": "반찬", "name": "깍두기", "prot": 0.5, "sodium": 260, "temp": "COLD", "who": "한도윤(가상)"}], "event": "외부 손님 방문", "forecast": 296, "headline": "10/20(화) 오늘의 메인은 리코타 샐러드예요!", "label": "10/20", "menu": "샐러드", "nutri": {"allergens": ["우유", "토마토", "대두", "닭고기", "밀", "새우"], "carb": 115, "fat": 24, "kcal": 879, "prot": 52, "ratio": [{"name": "탄수화물", "pct": 52, "range": "55–65%", "state": "낮음"}, {"name": "단백질", "pct": 23, "range": "7–20%", "state": "높음"}, {"name": "지방", "pct": 24, "range": "15–30%", "state": "범위 안"}], "sodium": 1847, "sodium_pct": 80}, "payday": 0, "pct": 63, "prep": 306, "steps": [{"role": "cold", "what": "채소 씻기 · 소독 — 양상추 · 어린잎 · 방울토마토 · 단호박 · 연근 · 대파", "who": "한도윤(가상)", "why": "생물보다 먼저. 깨끗한 것부터 손질해요.", "zone": "전처리"}, {"role": "main", "what": "생물 손질 — 닭가슴살(가금류)", "who": "김민서(가상)", "why": "채소용과 다른 싱크 · 작업대에서. 칼 · 도마는 재료별로 따로, 끝나면 손 씻고 앞치마 바꾸기.", "zone": "전처리"}, {"role": "cold", "what": "리코타 샐러드 · 깍두기", "who": "한도윤(가상)", "why": "가열 음식보다 먼저 끝내고 바로 덮어서 냉장. 이 담당은 생물을 만지지 않아요.", "zone": "비가열"}, {"role": "rice_soup", "what": "귀리밥 안치기", "who": "박준호(가상)", "why": "오래 걸리는 것부터 불에 올려요.", "zone": "가열"}, {"role": "hot", "what": "단호박찜 · 연근조림", "who": "이서연(가상)", "why": "보온고에 옮겨 따뜻하게 유지.", "zone": "가열"}, {"role": "rice_soup", "what": "두부 미소국", "who": "박준호(가상)", "why": "배식 시작에 맞춰 끓여 둬요.", "zone": "가열"}, {"role": "main", "what": "닭가슴살 구이", "who": "김민서(가상)", "why": "배식에 가장 가까운 시간에. 중심온도는 식당 HACCP 기준대로 재고 적어 두기.", "zone": "가열"}, {"role": "", "what": "HOT은 보온고에서, COLD는 배식 직전에 냉장고에서", "who": "모두", "why": "배식대에서 HOT과 COLD 칸을 떨어뜨려 놓아요.", "zone": "배식"}], "weather": "흐림", "weekday": "화"}, {"att": 470, "date": "2026-10-21", "dishes": [{"allergens": ["돼지고기", "우유", "밀", "대두"], "carb": 34, "fat": 16, "kcal": 330, "kind": "메인", "name": "카레", "prot": 12, "sodium": 880, "temp": "HOT", "who": "김민서(가상)"}, {"allergens": [], "carb": 70, "fat": 0.6, "kcal": 315, "kind": "밥", "name": "쌀밥", "prot": 5, "sodium": 2, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["대두", "밀"], "carb": 4, "fat": 3, "kcal": 55, "kind": "국", "name": "유부 장국", "prot": 4, "sodium": 650, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["난류", "대두"], "carb": 4, "fat": 4, "kcal": 55, "kind": "반찬", "name": "양배추 샐러드", "prot": 1, "sodium": 90, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": [], "carb": 13, "fat": 4, "kcal": 95, "kind": "반찬", "name": "감자채볶음", "prot": 1.5, "sodium": 200, "temp": "HOT", "who": "이서연(가상)"}, {"allergens": [], "carb": 5, "fat": 0.5, "kcal": 25, "kind": "반찬", "name": "단무지무침", "prot": 0.3, "sodium": 400, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": ["새우"], "carb": 3, "fat": 0.1, "kcal": 14, "kind": "반찬", "name": "깍두기", "prot": 0.5, "sodium": 260, "temp": "COLD", "who": "한도윤(가상)"}], "event": "", "forecast": 370, "headline": "10/21(수) 오늘의 메인은 카레예요!", "label": "10/21", "menu": "카레", "nutri": {"allergens": ["돼지고기", "우유", "밀", "대두", "난류", "새우"], "carb": 133, "fat": 28, "kcal": 889, "prot": 24, "ratio": [{"name": "탄수화물", "pct": 60, "range": "55–65%", "state": "범위 안"}, {"name": "단백질", "pct": 11, "range": "7–20%", "state": "범위 안"}, {"name": "지방", "pct": 29, "range": "15–30%", "state": "범위 안"}], "sodium": 2482, "sodium_pct": 108}, "payday": 0, "pct": 79, "prep": 380, "steps": [{"role": "cold", "what": "채소 씻기 · 소독 — 양배추 · 당근 · 감자 · 양파 · 대파", "who": "한도윤(가상)", "why": "생물보다 먼저. 깨끗한 것부터 손질해요.", "zone": "전처리"}, {"role": "main", "what": "생물 손질 — 돼지고기 카레용(육류)", "who": "김민서(가상)", "why": "채소용과 다른 싱크 · 작업대에서. 칼 · 도마는 재료별로 따로, 끝나면 손 씻고 앞치마 바꾸기.", "zone": "전처리"}, {"role": "cold", "what": "양배추 샐러드 · 단무지무침 · 깍두기", "who": "한도윤(가상)", "why": "가열 음식보다 먼저 끝내고 바로 덮어서 냉장. 이 담당은 생물을 만지지 않아요.", "zone": "비가열"}, {"role": "rice_soup", "what": "쌀밥 안치기", "who": "박준호(가상)", "why": "오래 걸리는 것부터 불에 올려요.", "zone": "가열"}, {"role": "hot", "what": "감자채볶음", "who": "이서연(가상)", "why": "보온고에 옮겨 따뜻하게 유지.", "zone": "가열"}, {"role": "rice_soup", "what": "유부 장국", "who": "박준호(가상)", "why": "배식 시작에 맞춰 끓여 둬요.", "zone": "가열"}, {"role": "main", "what": "카레", "who": "김민서(가상)", "why": "배식에 가장 가까운 시간에. 중심온도는 식당 HACCP 기준대로 재고 적어 두기.", "zone": "가열"}, {"role": "", "what": "HOT은 보온고에서, COLD는 배식 직전에 냉장고에서", "who": "모두", "why": "배식대에서 HOT과 COLD 칸을 떨어뜨려 놓아요.", "zone": "배식"}], "weather": "비", "weekday": "수"}, {"att": 515, "date": "2026-10-22", "dishes": [{"allergens": ["고등어"], "carb": 0, "fat": 15, "kcal": 210, "kind": "메인", "name": "고등어구이", "prot": 18, "sodium": 380, "temp": "HOT", "who": "김민서(가상)"}, {"allergens": [], "carb": 70, "fat": 0.6, "kcal": 315, "kind": "밥", "name": "쌀밥", "prot": 5, "sodium": 2, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["쇠고기", "대두"], "carb": 3, "fat": 5, "kcal": 95, "kind": "국", "name": "소고기 미역국", "prot": 9, "sodium": 700, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["대두"], "carb": 3, "fat": 1.5, "kcal": 30, "kind": "반찬", "name": "시금치나물", "prot": 2, "sodium": 200, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": ["대두", "밀"], "carb": 12, "fat": 2, "kcal": 70, "kind": "반찬", "name": "도토리묵무침", "prot": 1.5, "sodium": 350, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": [], "carb": 13, "fat": 4, "kcal": 95, "kind": "반찬", "name": "감자채볶음", "prot": 1.5, "sodium": 200, "temp": "HOT", "who": "이서연(가상)"}, {"allergens": ["새우"], "carb": 2, "fat": 0.2, "kcal": 12, "kind": "반찬", "name": "배추김치", "prot": 1, "sodium": 280, "temp": "COLD", "who": "한도윤(가상)"}], "event": "전사 교육", "forecast": 322, "headline": "10/22(목) 오늘의 메인은 고등어구이예요!", "label": "10/22", "menu": "생선구이", "nutri": {"allergens": ["고등어", "쇠고기", "대두", "밀", "새우"], "carb": 103, "fat": 28, "kcal": 827, "prot": 38, "ratio": [{"name": "탄수화물", "pct": 50, "range": "55–65%", "state": "낮음"}, {"name": "단백질", "pct": 19, "range": "7–20%", "state": "범위 안"}, {"name": "지방", "pct": 31, "range": "15–30%", "state": "높음"}], "sodium": 2112, "sodium_pct": 92}, "payday": 0, "pct": 63, "prep": 332, "steps": [{"role": "cold", "what": "채소 씻기 · 소독 — 시금치 · 상추 · 오이 · 감자 · 양파 · 불린 미역", "who": "한도윤(가상)", "why": "생물보다 먼저. 깨끗한 것부터 손질해요.", "zone": "전처리"}, {"role": "main", "what": "생물 손질 — 소고기 양지(국)(육류) → 고등어(어류)", "who": "김민서(가상)", "why": "채소용과 다른 싱크 · 작업대에서. 칼 · 도마는 재료별로 따로, 끝나면 손 씻고 앞치마 바꾸기.", "zone": "전처리"}, {"role": "cold", "what": "시금치나물 · 도토리묵무침 · 배추김치", "who": "한도윤(가상)", "why": "가열 음식보다 먼저 끝내고 바로 덮어서 냉장. 이 담당은 생물을 만지지 않아요.", "zone": "비가열"}, {"role": "rice_soup", "what": "쌀밥 안치기", "who": "박준호(가상)", "why": "오래 걸리는 것부터 불에 올려요.", "zone": "가열"}, {"role": "hot", "what": "감자채볶음", "who": "이서연(가상)", "why": "보온고에 옮겨 따뜻하게 유지.", "zone": "가열"}, {"role": "rice_soup", "what": "소고기 미역국", "who": "박준호(가상)", "why": "배식 시작에 맞춰 끓여 둬요.", "zone": "가열"}, {"role": "main", "what": "고등어구이", "who": "김민서(가상)", "why": "배식에 가장 가까운 시간에. 중심온도는 식당 HACCP 기준대로 재고 적어 두기.", "zone": "가열"}, {"role": "", "what": "HOT은 보온고에서, COLD는 배식 직전에 냉장고에서", "who": "모두", "why": "배식대에서 HOT과 COLD 칸을 떨어뜨려 놓아요.", "zone": "배식"}], "weather": "맑음", "weekday": "목"}, {"att": 458, "date": "2026-10-23", "dishes": [{"allergens": ["돼지고기", "난류", "밀", "우유", "대두", "토마토"], "carb": 32, "fat": 28, "kcal": 470, "kind": "메인", "name": "돈가스", "prot": 22, "sodium": 680, "temp": "HOT", "who": "김민서(가상)"}, {"allergens": [], "carb": 70, "fat": 0.6, "kcal": 315, "kind": "밥", "name": "쌀밥", "prot": 5, "sodium": 2, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["대두", "밀"], "carb": 5, "fat": 1, "kcal": 45, "kind": "국", "name": "가쓰오 우동국", "prot": 3, "sodium": 800, "temp": "HOT", "who": "박준호(가상)"}, {"allergens": ["난류", "대두"], "carb": 4, "fat": 4, "kcal": 55, "kind": "반찬", "name": "양배추 샐러드", "prot": 1, "sodium": 90, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": ["밀", "난류", "대두"], "carb": 16, "fat": 8, "kcal": 150, "kind": "반찬", "name": "마카로니 샐러드", "prot": 3, "sodium": 200, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": [], "carb": 2, "fat": 0, "kcal": 10, "kind": "반찬", "name": "단무지", "prot": 0.2, "sodium": 300, "temp": "COLD", "who": "한도윤(가상)"}, {"allergens": ["새우"], "carb": 3, "fat": 0.1, "kcal": 14, "kind": "반찬", "name": "깍두기", "prot": 0.5, "sodium": 260, "temp": "COLD", "who": "한도윤(가상)"}], "event": "", "forecast": 251, "headline": "10/23(금) 오늘의 메인은 돈가스예요!", "label": "10/23", "menu": "돈가스", "nutri": {"allergens": ["돼지고기", "난류", "밀", "우유", "대두", "토마토", "새우"], "carb": 132, "fat": 42, "kcal": 1059, "prot": 35, "ratio": [{"name": "탄수화물", "pct": 51, "range": "55–65%", "state": "낮음"}, {"name": "단백질", "pct": 13, "range": "7–20%", "state": "범위 안"}, {"name": "지방", "pct": 36, "range": "15–30%", "state": "높음"}], "sodium": 2332, "sodium_pct": 101}, "payday": 1, "pct": 55, "prep": 261, "steps": [{"role": "cold", "what": "채소 씻기 · 소독 — 양배추 · 오이 · 당근 · 쪽파", "who": "한도윤(가상)", "why": "생물보다 먼저. 깨끗한 것부터 손질해요.", "zone": "전처리"}, {"role": "main", "what": "생물 손질 — 돼지고기 등심(육류) → 계란(튀김옷)(난류)", "who": "김민서(가상)", "why": "채소용과 다른 싱크 · 작업대에서. 칼 · 도마는 재료별로 따로, 끝나면 손 씻고 앞치마 바꾸기.", "zone": "전처리"}, {"role": "cold", "what": "양배추 샐러드 · 마카로니 샐러드 · 단무지 · 깍두기", "who": "한도윤(가상)", "why": "가열 음식보다 먼저 끝내고 바로 덮어서 냉장. 이 담당은 생물을 만지지 않아요.", "zone": "비가열"}, {"role": "rice_soup", "what": "쌀밥 안치기", "who": "박준호(가상)", "why": "오래 걸리는 것부터 불에 올려요.", "zone": "가열"}, {"role": "rice_soup", "what": "가쓰오 우동국", "who": "박준호(가상)", "why": "배식 시작에 맞춰 끓여 둬요.", "zone": "가열"}, {"role": "main", "what": "돈가스", "who": "김민서(가상)", "why": "배식에 가장 가까운 시간에. 중심온도는 식당 HACCP 기준대로 재고 적어 두기.", "zone": "가열"}, {"role": "", "what": "HOT은 보온고에서, COLD는 배식 직전에 냉장고에서", "who": "모두", "why": "배식대에서 HOT과 COLD 칸을 떨어뜨려 놓아요.", "zone": "배식"}], "weather": "맑음", "weekday": "금"}], "next_week": {"chosen": "선형 회귀", "days": [{"att": 468, "comment": "영양사님, 월요일 · 맑음 · 제육볶음으로 특별한 조건이 없는 날이에요. 예보는 공식(341인분)보다 9명 적어요.", "date": "2026-10-19", "diff": -9, "event": "", "forecast": 332, "formula": 341, "label": "10/19", "menu": "제육볶음", "payday": 0, "prep": 342, "prev4": [334, 349, 354, 327], "tag": "", "temp": 18.0, "weather": "맑음", "weekday": "월"}, {"att": 472, "comment": "영양사님, 외부 손님 방문이 있는 날이에요. 샐러드는 100명당 식수가 가장 낮은 메뉴였어요(55.0명). 예보는 공식(277인분)보다 19명 많아요.", "date": "2026-10-20", "diff": 19, "event": "외부 손님 방문", "forecast": 296, "formula": 277, "label": "10/20", "menu": "샐러드", "payday": 0, "prep": 306, "prev4": [289, 284, 319, 340], "tag": "", "temp": 17.0, "weather": "흐림", "weekday": "화"}, {"att": 470, "comment": "영양사님, 비 예보가 있어요(비 오는 날은 맑은 날보다 100명당 8.1명 더 오셨어요). 예보는 공식(357인분)보다 13명 많아요.", "date": "2026-10-21", "diff": 13, "event": "", "forecast": 370, "formula": 357, "label": "10/21", "menu": "카레", "payday": 0, "prep": 380, "prev4": [370, 333, 369, 226], "tag": "이번 주 가장 많은 날", "temp": 15.0, "weather": "비", "weekday": "수"}, {"att": 515, "comment": "영양사님, 전사 교육으로 출근예정이 515명, 평소(467명)보다 많아요. 예보는 공식(329인분)보다 7명 적어요.", "date": "2026-10-22", "diff": -7, "event": "전사 교육", "forecast": 322, "formula": 329, "label": "10/22", "menu": "생선구이", "payday": 0, "prep": 332, "prev4": [330, 314, 307, 366], "tag": "", "temp": 19.0, "weather": "맑음", "weekday": "목"}, {"att": 458, "comment": "영양사님, 월급날이에요(지난 기록에서 월급날은 보통 날보다 출근 100명당 11.4명 적었어요). 금요일이에요(월–목보다 100명당 9.6명 적었어요). 예보는 공식(303인분)보다 52명 적어요.", "date": "2026-10-23", "diff": -52, "event": "", "forecast": 251, "formula": 303, "label": "10/23", "menu": "돈가스", "payday": 1, "prep": 261, "prev4": [278, 220, 322, 281], "tag": "이번 주 가장 적은 날", "temp": 20.0, "weather": "맑음", "weekday": "금"}], "high": "2026-10-21", "low": "2026-10-23", "unseen": [], "usual_att": 467}, "score": {"chosen": "선형 회귀", "days": [{"actual": 327, "ai": 338, "ai_left": 21, "ai_prep": 348, "ai_short": 0, "date": "2026-09-14", "event": "", "f_left": 6, "f_short": 0, "formula": 333, "label": "9/14", "mark": "", "menu": "짜장", "prev4": [346, 312, 367, 305], "weather": "흐림", "weekday": "월"}, {"actual": 318, "ai": 332, "ai_left": 24, "ai_prep": 342, "ai_short": 0, "date": "2026-09-15", "event": "", "f_left": 13, "f_short": 0, "formula": 331, "label": "9/15", "mark": "", "menu": "치킨마요", "prev4": [331, 303, 352, 338], "weather": "맑음", "weekday": "화"}, {"actual": 342, "ai": 359, "ai_left": 27, "ai_prep": 369, "ai_short": 0, "date": "2026-09-16", "event": "", "f_left": 0, "f_short": 22, "formula": 320, "label": "9/16", "mark": "", "menu": "제육볶음", "prev4": [317, 300, 345, 317], "weather": "비", "weekday": "수"}, {"actual": 366, "ai": 358, "ai_left": 2, "ai_prep": 368, "ai_short": 0, "date": "2026-09-17", "event": "전사 교육", "f_left": 0, "f_short": 36, "formula": 330, "label": "9/17", "mark": "", "menu": "김치찌개", "prev4": [340, 332, 310, 337], "weather": "맑음", "weekday": "목"}, {"actual": 220, "ai": 215, "ai_left": 5, "ai_prep": 225, "ai_short": 0, "date": "2026-09-18", "event": "", "f_left": 45, "f_short": 0, "formula": 265, "label": "9/18", "mark": "", "menu": "샐러드", "prev4": [322, 281, 265, 309], "weather": "맑음", "weekday": "금"}, {"actual": 354, "ai": 357, "ai_left": 13, "ai_prep": 367, "ai_short": 0, "date": "2026-09-21", "event": "", "f_left": 18, "f_short": 0, "formula": 372, "label": "9/21", "mark": "", "menu": "돈가스", "prev4": [327, 346, 312, 367], "weather": "맑음", "weekday": "월"}, {"actual": 340, "ai": 347, "ai_left": 17, "ai_prep": 357, "ai_short": 0, "date": "2026-09-22", "event": "", "f_left": 19, "f_short": 0, "formula": 359, "label": "9/22", "mark": "", "menu": "카레", "prev4": [318, 331, 303, 352], "weather": "맑음", "weekday": "화"}, {"actual": 226, "ai": 224, "ai_left": 8, "ai_prep": 234, "ai_short": 0, "date": "2026-09-23", "event": "명절 전날", "f_left": 133, "f_short": 0, "formula": 359, "label": "9/23", "mark": "추석 연휴 전날 · 돈가스 · 월급날", "menu": "돈가스", "prev4": [342, 317, 300, 345], "weather": "맑음", "weekday": "수"}, {"actual": 349, "ai": 361, "ai_left": 22, "ai_prep": 371, "ai_short": 0, "date": "2026-09-28", "event": "", "f_left": 0, "f_short": 14, "formula": 335, "label": "9/28", "mark": "", "menu": "김치찌개", "prev4": [354, 327, 346, 312], "weather": "비", "weekday": "월"}, {"actual": 319, "ai": 317, "ai_left": 8, "ai_prep": 327, "ai_short": 0, "date": "2026-09-29", "event": "", "f_left": 4, "f_short": 0, "formula": 323, "label": "9/29", "mark": "", "menu": "국수", "prev4": [340, 318, 331, 303], "weather": "맑음", "weekday": "화"}, {"actual": 369, "ai": 373, "ai_left": 14, "ai_prep": 383, "ai_short": 0, "date": "2026-09-30", "event": "", "f_left": 0, "f_short": 43, "formula": 326, "label": "9/30", "mark": "비 오는 수요일 · 카레", "menu": "카레", "prev4": [226, 342, 317, 300], "weather": "비", "weekday": "수"}, {"actual": 307, "ai": 309, "ai_left": 12, "ai_prep": 319, "ai_short": 0, "date": "2026-10-01", "event": "", "f_left": 30, "f_short": 0, "formula": 337, "label": "10/1", "mark": "", "menu": "짜장", "prev4": [366, 340, 332, 310], "weather": "맑음", "weekday": "목"}, {"actual": 278, "ai": 285, "ai_left": 17, "ai_prep": 295, "ai_short": 0, "date": "2026-10-02", "event": "", "f_left": 0, "f_short": 6, "formula": 272, "label": "10/2", "mark": "", "menu": "국수", "prev4": [220, 322, 281, 265], "weather": "비", "weekday": "금"}, {"actual": 284, "ai": 279, "ai_left": 5, "ai_prep": 289, "ai_short": 0, "date": "2026-10-06", "event": "", "f_left": 43, "f_short": 0, "formula": 327, "label": "10/6", "mark": "", "menu": "생선구이", "prev4": [319, 340, 318, 331], "weather": "흐림", "weekday": "화"}, {"actual": 333, "ai": 334, "ai_left": 11, "ai_prep": 344, "ai_short": 0, "date": "2026-10-07", "event": "", "f_left": 12, "f_short": 0, "formula": 345, "label": "10/7", "mark": "", "menu": "돈가스", "prev4": [369, 226, 342, 317], "weather": "맑음", "weekday": "수"}, {"actual": 314, "ai": 325, "ai_left": 21, "ai_prep": 335, "ai_short": 0, "date": "2026-10-08", "event": "", "f_left": 22, "f_short": 0, "formula": 336, "label": "10/8", "mark": "", "menu": "제육볶음", "prev4": [307, 366, 340, 332], "weather": "흐림", "weekday": "목"}, {"actual": 334, "ai": 346, "ai_left": 22, "ai_prep": 356, "ai_short": 0, "date": "2026-10-12", "event": "", "f_left": 10, "f_short": 0, "formula": 344, "label": "10/12", "mark": "", "menu": "치킨마요", "prev4": [349, 354, 327, 346], "weather": "맑음", "weekday": "월"}, {"actual": 289, "ai": 303, "ai_left": 24, "ai_prep": 313, "ai_short": 0, "date": "2026-10-13", "event": "외부 손님 방문", "f_left": 26, "f_short": 0, "formula": 315, "label": "10/13", "mark": "", "menu": "생선구이", "prev4": [284, 319, 340, 318], "weather": "흐림", "weekday": "화"}, {"actual": 370, "ai": 371, "ai_left": 11, "ai_prep": 381, "ai_short": 0, "date": "2026-10-14", "event": "", "f_left": 0, "f_short": 21, "formula": 349, "label": "10/14", "mark": "", "menu": "카레", "prev4": [333, 369, 226, 342], "weather": "비", "weekday": "수"}, {"actual": 330, "ai": 342, "ai_left": 22, "ai_prep": 352, "ai_short": 0, "date": "2026-10-15", "event": "전사 교육", "f_left": 2, "f_short": 0, "formula": 332, "label": "10/15", "mark": "", "menu": "비빔밥", "prev4": [314, 307, 366, 340], "weather": "맑음", "weekday": "목"}], "mae": {"LightGBM": 9.1, "선형 회귀": 7.4}, "other": "LightGBM", "summary": {"ai_left": 306, "ai_left_won": 1377000, "ai_mae": 7.4, "ai_short": 0, "ai_short_days": 0, "f_left": 383, "f_left_won": 1723500, "f_mae": 26.2, "f_short": 142, "f_short_days": 6}, "test_end": "2026-10-15", "test_n": 20, "test_start": "2026-09-14", "train_end": "2026-09-11", "train_n": 226, "train_start": "2025-10-01"}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const DATA = JSON.parse(document.getElementById('page-data').textContent);
+const V = (n)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const FONT = getComputedStyle(document.body).fontFamily;
+Chart.defaults.font.family = FONT;
+Chart.defaults.font.size = 14;
+Chart.defaults.color = V('--muted');
+const COLORS = {'맞음':V('--v-ok'),'반만':V('--v-half'),'틀림':V('--v-no'),'메모에 없던 규칙':V('--accent')};
+const valueLabels = {
+  id:'valueLabels',
+  afterDatasetsDraw(chart){
+    const {ctx} = chart; const ds = chart.data.datasets[0];
+    chart.getDatasetMeta(0).data.forEach((bar,i)=>{
+      ctx.save(); ctx.fillStyle=V('--ink'); ctx.font='500 14px '+FONT;
+      ctx.textBaseline='middle'; ctx.fillText(ds.data[i].toFixed(1), bar.x+6, bar.y); ctx.restore();
+    });
+  }
+};
+(function(){
+  const LB = DATA.lunchbox; if(!LB) return;
+  const $ = (id)=>document.getElementById(id);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let timers = [];
+  function show(i){
+    timers.forEach(clearTimeout); timers = [];
+    const d = LB[i];
+    document.querySelectorAll('.lb-days button').forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.i===i)));
+    $('lb-head').textContent = d.headline;
+    const tags = [d.weather, d.event, d.payday ? '월급날' : ''].filter(Boolean).join(' · ');
+    $('lb-sub').textContent = tags;
+    const el = (tag, cls, text)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
+    const ml = $('lb-menu'); ml.textContent='';
+    d.dishes.forEach(x=>{
+      const li = el('li', x.kind==='메인' ? 'main' : '');
+      li.append(el('span','k',x.kind), el('span','n',x.name), el('span','t '+x.temp.toLowerCase(),x.temp), el('span','w','담당 '+x.who));
+      const fmt = (v)=> Number.isInteger(v) ? v : v.toFixed(1);
+      li.append(el('span','nu',`${x.kcal}kcal · 탄 ${fmt(x.carb)}g · 단 ${fmt(x.prot)}g · 지 ${fmt(x.fat)}g · 나트륨 ${x.sodium.toLocaleString()}mg`));
+      if(x.allergens.length){ const al = el('span','al'); x.allergens.forEach(a=>al.appendChild(el('span','alg',a))); li.appendChild(al); }
+      ml.appendChild(li);
+    });
+    const N = d.nutri, nbox = $('lb-nutri'); nbox.textContent='';
+    const tile = (label, big, sub, cls)=>{ const t=el('div','nt'+(cls?' '+cls:'')); t.append(el('span','nl',label), el('b','nb',big)); if(sub) t.appendChild(el('span','ns',sub)); nbox.appendChild(t); };
+    tile('열량', `${N.kcal.toLocaleString()}kcal`, `탄 ${N.carb}g · 단 ${N.prot}g · 지 ${N.fat}g`);
+    tile('나트륨', `${N.sodium.toLocaleString()}mg`, `하루 기준 2,300mg의 ${N.sodium_pct}%`, N.sodium_pct>50?'flag':'');
+    const rt = el('div','nt wide'); rt.appendChild(el('span','nl','탄 · 단 · 지 에너지 비율(성인 기준 범위)'));
+    const rr = el('div','ratio'); N.ratio.forEach(r=>{ const s=el('span','rp'+(r.state==='범위 안'?'':' flag')); s.textContent=`${r.name} ${r.pct}% (${r.range}) ${r.state}`; rr.appendChild(s); });
+    rt.appendChild(rr); nbox.appendChild(rt);
+    const at = el('div','nt wide'); at.appendChild(el('span','nl','알레르기 유발 식품'));
+    const al = el('div','al'); (N.allergens.length?N.allergens:['없음']).forEach(a=>al.appendChild(el('span','alg',a))); at.appendChild(al); nbox.appendChild(at);
+    const ol = $('lb-steps'); ol.textContent='';
+    d.steps.forEach(s=>{
+      const li = el('li'); const head = el('div','head');
+      const z = s.zone==='비가열' ? 'z-cold' : s.zone==='가열' ? 'z-hot' : '';
+      head.append(el('span','zone '+z,s.zone), el('span','who',s.who), el('span','what',s.what));
+      li.append(head, el('div','why',s.why)); ol.appendChild(li);
+    });
+    $('lb-meta').textContent = `출근 예정 ${d.att}명 중 ${d.forecast}명(약 ${d.pct}%) · 준비 ${d.prep}인분`;
+    const box = $('lb-bulbs'); box.innerHTML = '';
+    const frag = document.createDocumentFragment(); const bulbs = [];
+    for(let k=0;k<d.att;k++){ const s=document.createElement('span'); s.className='bulb'; frag.appendChild(s); bulbs.push(s); }
+    box.appendChild(frag);
+    const count = $('lb-count');
+    if(reduce){ bulbs.slice(0,d.forecast).forEach(b=>b.classList.add('on')); count.textContent=d.forecast; return; }
+    const total = 1600, steps = 40, per = Math.ceil(d.forecast/steps);
+    for(let s=0;s<steps;s++){
+      timers.push(setTimeout(()=>{
+        const end = Math.min(d.forecast, (s+1)*per);
+        for(let k=s*per;k<end;k++) bulbs[k].classList.add('on');
+        count.textContent = end;
+      }, 120 + s*total/steps));
+    }
+  }
+  document.querySelectorAll('.lb-days button').forEach(b=>b.addEventListener('click',()=>show(+b.dataset.i)));
+  show(0);
+})();
+(function(){
+  const S = DATA.score; const el = document.getElementById('chart-score'); if(!S||!el) return;
+  const marker = {
+    id:'marker',
+    afterDraw(chart){
+      const {ctx, chartArea:a, scales:{x}} = chart;
+      S.days.forEach((d,i)=>{
+        if(!d.mark) return;
+        const px = x.getPixelForValue(i);
+        ctx.save(); ctx.strokeStyle=V('--warn'); ctx.setLineDash([4,4]); ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.moveTo(px,a.top); ctx.lineTo(px,a.bottom); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle=V('--warn'); ctx.font='700 14px '+FONT;
+        ctx.textAlign = px > (a.left+a.right)/2 ? 'right' : 'left';
+        ctx.fillText(d.label, px + (ctx.textAlign==='right' ? -6 : 6), a.top+14); ctx.restore();
+      });
+    }
+  };
+  new Chart(el, {
+    type:'line',
+    data:{labels:S.days.map(d=>d.label), datasets:[
+      {label:'실제', data:S.days.map(d=>d.actual), borderColor:V('--ink'), backgroundColor:V('--ink'), borderWidth:2.5, pointRadius:3},
+      {label:'우리 예보관', data:S.days.map(d=>d.ai), borderColor:V('--accent'), backgroundColor:V('--accent'), borderWidth:2.5, pointRadius:3},
+      {label:'영양사님 공식', data:S.days.map(d=>d.formula), borderColor:V('--line-formula'), backgroundColor:V('--line-formula'), borderWidth:2, borderDash:[6,4], pointRadius:2}
+    ]},
+    options:{maintainAspectRatio:false, animation:false, interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{
+        title:(it)=>{const d=S.days[it[0].dataIndex]; return `${d.label}(${d.weekday}) ${d.menu}`;},
+        label:(c)=>`${c.dataset.label} ${c.raw}명`}}},
+      scales:{y:{title:{display:true,text:'명'}, grid:{color:V('--grid')}},
+              x:{grid:{display:false}, ticks:{autoSkip:true, maxRotation:0}}}},
+    plugins:[marker]
+  });
+})();
+DATA.beliefs.forEach(card=>{
+  const el = document.getElementById('chart-'+card.id); if(!el) return;
+  const main = COLORS[card.verdict];
+  const colors = card.kind==='menu'
+    ? card.groups.map(g=> g.label===card.highlight ? main : V('--bar-off'))
+    : card.groups.map((g,i)=> i===0 ? main : V('--bar-off'));
+  new Chart(el, {
+    type:'bar',
+    data:{labels:card.groups.map(g=>g.label),
+          datasets:[{data:card.groups.map(g=>g.value),backgroundColor:colors,borderRadius:4,barThickness:card.kind==='menu'?18:24}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,animation:false,
+      layout:{padding:{right:44}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>`100명당 ${c.raw.toFixed(1)}명 · ${card.groups[c.dataIndex].n}일`}}},
+      scales:{x:{beginAtZero:true,max:100,grid:{color:V('--grid')},ticks:{stepSize:25}},
+              y:{grid:{display:false}}}}
+  });
+});
+</script>
